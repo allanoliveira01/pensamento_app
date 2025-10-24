@@ -1,0 +1,45 @@
+import { getToken } from "../shared/functions/getToken.js"
+import jwt from "jsonwebtoken"
+
+export async function verifyToken(request, response, next) {
+    try {
+        if (!request.headers.authorization) {
+            const err = new Error("O cabeçalho 'Authorization' é obrigatório e deve conter um token Bearer")
+            err.statusCode = 401
+            throw err
+        }
+
+        const token = getToken(request)
+        if (!token) {
+            const err = new Error("Esperando formato: 'Bearer <token>'. Verifique se o token esa presente e corretamente formatado")
+            err.statusCode = 401;
+            throw err;
+        }
+
+        let verified
+
+        try {
+            verified = jwt.verify(token, "SENHASUPERSEGURA")
+            console.log(verified)
+        } catch (jwtError) {
+            let mensage
+            if (jwtError.name === "TokenExpiredError") {
+                mensage = "Token expirado. Por favor, faça login novamente"
+
+            } else if (jwtError.name === "JsonWebTokenError") {
+                mensage = "Tokem inválido. O token fornecido está mal formatado, corrompido ou não é confiável"
+
+            } else {
+                mensage = "Erro ao validar o token"
+            }
+
+            const err = new Error(mensage)
+            err.statusCode = 401;
+            throw err;
+        }
+        request.usuario = verified
+        next();
+    } catch (error) {
+        next(error);
+    }
+}
